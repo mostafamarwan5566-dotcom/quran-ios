@@ -1,0 +1,6 @@
+Speech recognition model used by the recitation (تسميع) feature.
+
+Model: tarteel-ai/whisper-base-ar-quran — https://huggingface.co/tarteel-ai/whisper-base-ar-quran
+License: Apache License 2.0 (fine-tuned from openai/whisper-base, MIT).
+These files are an ONNX export of that model with int8 dynamic quantization
+(encoder MatMul, decoder MatMul/Gather) made with onnxruntime.quantization.

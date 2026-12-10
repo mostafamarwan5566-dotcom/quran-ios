@@ -1,0 +1,120 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+          pod --version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          pod install
+
+      - name: Build for device (no code signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace QuranReader.xcworkspace \
+            -scheme QuranReader \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
+            build | tail -n 60
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          echo "App bundle: $APP_PATH"
+          ls "$APP_PATH" | head -n 40
+          rm -rf Payload QuranReader-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry QuranReader-unsigned.ipa Payload
+          ls -lh QuranReader-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuranReader-unsigned-ipa
+          path: QuranReader-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace QuranReader.xcworkspace \
+            -scheme QuranReader \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            build | tail -n 30
+
+      - name: Self-test in the simulator
+        run: |
+          set -e
+          APP=$(find build-sim/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" -type d | head -n 1)
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]|iPhone [2-9][0-9]" | head -n 1 | grep -oE "[0-9A-F-]{36}")
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.quran.reader.ios -selftest
+          mkdir -p selftest
+          sleep 25
+          xcrun simctl io "$UDID" screenshot selftest/screen-1.png
+          sleep 35
+          xcrun simctl io "$UDID" screenshot selftest/screen-2.png
+          DATA=$(xcrun simctl get_app_container "$UDID" com.quran.reader.ios data)
+          cp "$DATA/Documents/selftest.json" selftest/ || echo '{}' > selftest/selftest.json
+          cat selftest/selftest.json
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "QuranReader"' --style compact 2>/dev/null | grep -E "\[web\]|rror" | tail -n 40 > selftest/log.txt || true
+          cat selftest/log.txt
+          grep -q "تَبَارَكَ" selftest/selftest.json
+
+      - name: Upload self-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: selftest
+          retention-days: 14
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -m1 MARKETING_VERSION project.yml | grep -oE "[0-9.]+")
+          cp QuranReader-unsigned.ipa "QuranReader-$VERSION-unsigned.ipa"
+          gh release delete "v$VERSION" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VERSION" "QuranReader-$VERSION-unsigned.ipa" --title "القرآن الكريم $VERSION (iOS)" --notes "IPA غير موقّع — وقّعه وثبّته بـ ESign / Feather / AltStore."

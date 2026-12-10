@@ -1,0 +1,113 @@
+:root {
+  --tj-ham-wasl: #788596;
+  --tj-laam-shamsiyah: #788596;
+  --tj-slnt: #9aa4af;
+  --tj-madda-normal: #2563eb;
+  --tj-madda-permissible: #0891b2;
+  --tj-madda-obligatory: #d97706;
+  --tj-madda-necessary: #dc2626;
+  --tj-ghunnah: #16a34a;
+  --tj-qalaqah: #ea580c;
+  --tj-ikhafa: #9333ea;
+  --tj-ikhafa-shafawi: #a855f7;
+  --tj-idgham-ghunnah: #4f46e5;
+  --tj-idgham-wo-ghunnah: #7c3aed;
+  --tj-idgham-shafawi: #6366f1;
+  --tj-idgham-mutajanisayn: #8b5cf6;
+  --tj-idgham-mutaqaribayn: #7e22ce;
+  --tj-iqlab: #db2777;
+}
+
+html[data-theme='dark'] {
+  --tj-ham-wasl: #93a4b5;
+  --tj-laam-shamsiyah: #93a4b5;
+  --tj-slnt: #64748b;
+  --tj-madda-normal: #60a5fa;
+  --tj-madda-permissible: #22d3ee;
+  --tj-madda-obligatory: #fbbf24;
+  --tj-madda-necessary: #fb7185;
+  --tj-ghunnah: #4ade80;
+  --tj-qalaqah: #fb923c;
+  --tj-ikhafa: #c084fc;
+  --tj-ikhafa-shafawi: #d8b4fe;
+  --tj-idgham-ghunnah: #818cf8;
+  --tj-idgham-wo-ghunnah: #a78bfa;
+  --tj-idgham-shafawi: #93c5fd;
+  --tj-idgham-mutajanisayn: #c4b5fd;
+  --tj-idgham-mutaqaribayn: #d8b4fe;
+  --tj-iqlab: #f472b6;
+}
+
+.tj {
+  font: inherit;
+}
+
+.tj-ham_wasl,
+.tj-ham-wasl {
+  color: var(--tj-ham-wasl);
+}
+
+.tj-laam_shamsiyah,
+.tj-laam-shamsiyah {
+  color: var(--tj-laam-shamsiyah);
+}
+
+.tj-slnt {
+  color: var(--tj-slnt);
+}
+
+.tj-madda_normal {
+  color: var(--tj-madda-normal);
+}
+
+.tj-madda_permissible {
+  color: var(--tj-madda-permissible);
+}
+
+.tj-madda_obligatory {
+  color: var(--tj-madda-obligatory);
+}
+
+.tj-madda_necessary {
+  color: var(--tj-madda-necessary);
+}
+
+.tj-ghunnah {
+  color: var(--tj-ghunnah);
+}
+
+.tj-qalaqah {
+  color: var(--tj-qalaqah);
+}
+
+.tj-ikhafa {
+  color: var(--tj-ikhafa);
+}
+
+.tj-ikhafa_shafawi {
+  color: var(--tj-ikhafa-shafawi);
+}
+
+.tj-idgham_ghunnah {
+  color: var(--tj-idgham-ghunnah);
+}
+
+.tj-idgham_wo_ghunnah {
+  color: var(--tj-idgham-wo-ghunnah);
+}
+
+.tj-idgham_shafawi {
+  color: var(--tj-idgham-shafawi);
+}
+
+.tj-idgham_mutajanisayn {
+  color: var(--tj-idgham-mutajanisayn);
+}
+
+.tj-idgham_mutaqaribayn {
+  color: var(--tj-idgham-mutaqaribayn);
+}
+
+.tj-iqlab {
+  color: var(--tj-iqlab);
+}

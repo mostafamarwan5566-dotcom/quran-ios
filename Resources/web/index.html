@@ -1,0 +1,413 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app: file:; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:; img-src 'self' data: file:; media-src 'self' file: https:; connect-src 'self' https: file:; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#efe7d8">
+  <title>القرآن الكريم — استماع وقراءة</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script>
+    try {
+      var savedTheme = JSON.parse(localStorage.getItem('quran.reader.settings.v2') || '{}');
+      var isDesktop = Boolean(window.quranAPI && window.quranAPI.isDesktop);
+      document.documentElement.dataset.theme =
+        savedTheme.theme === 'dark'
+          ? 'dark'
+          : savedTheme.theme === 'light'
+            ? 'light'
+            : isDesktop
+              ? 'dark'
+              : matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+    } catch (error) {}
+  </script>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/tajweed.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2c0-.9 1-1.5 1.8-1L20 11c.8.5.8 1.6 0 2.1L9.8 19.9c-.8.5-1.8-.1-1.8-1V5.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5.5 5.3c0-.9.9-1.4 1.7-1l9.5 6.4c.7.5.7 1.6 0 2.1l-9.5 6.4c-.8.5-1.7-.1-1.7-1V5.3z" fill="currentColor" stroke="none"/><path d="M19.5 5v14"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18.5 5.3c0-.9-.9-1.4-1.7-1L7.3 10.7c-.7.5-.7 1.6 0 2.1l9.5 6.4c.8.5 1.7-.1 1.7-1V5.3z" fill="currentColor" stroke="none"/><path d="M4.5 5v14"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M20 5H8a5 5 0 0 0-5 5v1"/><path d="M7 22l-3-3 3-3"/><path d="M4 19h12a5 5 0 0 0 5-5v-1"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a9 9 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9.5l5 5"/><path d="M21.5 9.5l-5 5"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7l4-4 4 4"/><path d="M8 17l4 4 4-4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M4.9 4.9l1.4 1.4"/><path d="M17.7 17.7l1.4 1.4"/><path d="M19.1 4.9l-1.4 1.4"/><path d="M6.3 17.7l-1.4 1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5 8.5 8.5 0 1 0 20.5 14.1z"/></symbol>
+    <symbol id="i-compact" viewBox="0 0 24 24"><path d="M4 9h5V4"/><path d="M20 15h-5v5"/><path d="M9 9L4 4"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M20 15v5h-5"/><path d="M4 4l6 6"/><path d="M20 20l-6-6"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-tajweed" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18h1.2a1.8 1.8 0 0 0 0-3.6h-.7a2.4 2.4 0 0 1 0-4.8h3.8A4.7 4.7 0 0 0 21 7.9 4.9 4.9 0 0 0 16.1 3H12z"/><circle cx="7.8" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="10.2" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="6.8" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-bookmark-fill" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="currentColor"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2z"/><path d="M12 6.5v13"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/><path d="M16 3.5h3.5L16 7.5h3.5"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12a6 6 0 0 1 6-6h9"/><path d="M16 3l3 3-3 3"/><path d="M20 12a6 6 0 0 1-6 6H5"/><path d="M8 21l-3-3 3-3"/><path d="M11 10.5l1.5-1v5.5"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.4 10.4 0 0 1 12 5c5.5 0 9 5.5 9 7a9.8 9.8 0 0 1-2.6 3.6"/><path d="M6.4 6.5C4.3 7.9 3 10.2 3 12c0 1.5 3.5 7 9 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="menuBtn" aria-label="قائمة السور" title="قائمة السور">
+        <svg class="icon"><use href="#i-menu"/></svg>
+      </button>
+
+      <div class="brand" aria-label="القرآن الكريم">
+        <span class="brand-mark">۞</span>
+        <span class="brand-txt"><b>القرآن الكريم</b><small>استماع وقراءة</small></span>
+      </div>
+
+      <div class="now" id="nowPlaying">
+        <b id="nowSurah">جارٍ التحميل…</b>
+        <span id="nowAyah">رواية حفص عن عاصم</span>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="hifzBtn" aria-label="وضع الحفظ" title="وضع الحفظ: متوقف" aria-pressed="false">
+          <svg class="icon"><use href="#i-eye-off"/></svg>
+        </button>
+        <button class="icon-btn" id="tajweedBtn" aria-label="ألوان التجويد" title="تلوين أحكام التجويد" aria-pressed="true">
+          <svg class="icon"><use href="#i-tajweed"/></svg>
+        </button>
+        <button class="icon-btn" id="themeBtn" aria-label="تبديل المظهر" title="تبديل المظهر (T)">
+          <svg class="icon"><use href="#i-sun"/></svg>
+        </button>
+        <button class="icon-btn" id="compactBtn" aria-label="وضع مدمج" title="وضع مدمج (C)">
+          <svg class="icon"><use href="#i-compact"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" id="sidebar" aria-label="قائمة السور">
+        <div class="side-top">
+          <div class="side-title-row">
+            <div class="side-tabs" role="tablist" aria-label="أقسام القائمة">
+              <button type="button" class="side-tab active" data-tab="surahs" role="tab" aria-selected="true">السور</button>
+              <button type="button" class="side-tab" data-tab="juz" role="tab" aria-selected="false">الأجزاء</button>
+              <button type="button" class="side-tab" data-tab="marks" role="tab" aria-selected="false">العلامات</button>
+              <button type="button" class="side-tab" data-tab="wird" role="tab" aria-selected="false">الورد</button>
+              <button type="button" class="side-tab desktop-only" data-tab="recite" role="tab" aria-selected="false">التسميع</button>
+            </div>
+            <div class="side-title-meta">
+              <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="إغلاق القائمة">
+                <svg class="icon"><use href="#i-close"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="side-search" id="sideSearch">
+            <label class="search" for="surahSearch">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input type="search" id="surahSearch" placeholder="ابحث باسم السورة أو رقمها" autocomplete="off" spellcheck="false">
+              <button type="button" class="search-clear" id="searchClear" aria-label="مسح البحث" hidden>
+                <svg class="icon"><use href="#i-close"/></svg>
+              </button>
+            </label>
+            <span class="count" id="surahCount">١١٤ سورة</span>
+          </div>
+        </div>
+        <nav class="surah-list" id="surahList"></nav>
+        <div class="side-panel" id="juzPanel" hidden>
+          <div class="surah-list" id="juzList"></div>
+        </div>
+        <div class="side-panel" id="marksPanel" hidden>
+          <div class="surah-list" id="marksList"></div>
+        </div>
+        <div class="side-panel" id="wirdPanel" hidden>
+          <div class="surah-list wird" id="wirdBody"></div>
+        </div>
+        <div class="side-panel" id="recitePanel" hidden>
+          <div class="surah-list wird" id="reciteSide"></div>
+        </div>
+        <div class="side-foot">
+          <span>رواية حفص عن عاصم</span>
+          <span id="totalAyahs">٦٢٣٦ آية</span>
+        </div>
+      </aside>
+      <div class="backdrop" id="backdrop" hidden></div>
+
+      <main class="main">
+        <section class="reader-wrap" aria-label="نص السورة">
+          <div class="reader" id="reader" tabindex="-1">
+            <div class="reader-inner" id="readerInner">
+              <div class="skeleton" aria-label="جارٍ التحميل">
+                <div class="sk-line w35"></div>
+                <div class="sk-line w55"></div>
+                <div class="sk-line"></div>
+                <div class="sk-line w92"></div>
+                <div class="sk-line w86"></div>
+                <div class="sk-line"></div>
+                <div class="sk-line w74"></div>
+                <div class="sk-line w90"></div>
+                <div class="sk-line w45"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="recite-page" id="recitePage" aria-label="التسميع" hidden></section>
+
+        <section class="cc-wrap" aria-label="كلام الآية">
+          <div class="cc" id="cc">
+            <div class="cc-top">
+              <span class="cc-label"><i class="dot" aria-hidden="true"></i>CC</span>
+              <span id="ccSurah">سورة الفاتحة</span>
+              <span class="sep" aria-hidden="true">•</span>
+              <span id="ccAyah">الآية ١ من ٧</span>
+              <span class="cc-repeat" id="ccRepeat" hidden></span>
+              <span class="cc-repeat range" id="ccRange" hidden></span>
+              <span class="source-badge" id="sourceBadge" hidden></span>
+              <span class="cc-spacer"></span>
+              <button type="button" class="cc-download cc-action" id="markBtn" aria-label="علامة على الآية" title="ضع علامة على الآية (B)">
+                <svg class="icon"><use href="#i-bookmark"/></svg>
+              </button>
+              <button type="button" class="cc-download cc-action" id="tafsirBtn" aria-label="تفسير الآية" title="التفسير الميسر للآية">
+                <svg class="icon"><use href="#i-book"/></svg>
+              </button>
+              <button type="button" class="cc-download cc-action" id="copyBtn" aria-label="نسخ الآية" title="نسخ الآية">
+                <svg class="icon"><use href="#i-copy"/></svg>
+              </button>
+              <button type="button" class="cc-download" id="downloadBtn" hidden aria-label="تحميل السورة" title="تحميل السورة أوفلاين">
+                <svg class="icon"><use href="#i-download"/></svg>
+              </button>
+              <span class="cc-state" id="ccState">جارٍ التحميل…</span>
+            </div>
+            <div class="cc-text" id="ccText" dir="rtl"></div>
+          </div>
+        </section>
+
+        <footer class="player" aria-label="المشغل">
+          <div class="transport">
+            <button class="icon-btn skip" id="prevBtn" aria-label="الآية السابقة" title="السابقة (→)">
+              <svg class="icon"><use href="#i-prev"/></svg>
+            </button>
+            <button class="play-btn" id="playBtn" aria-label="تشغيل" title="تشغيل/إيقاف (مسافة)">
+              <svg class="icon i-play"><use href="#i-play"/></svg>
+              <svg class="icon i-pause"><use href="#i-pause"/></svg>
+              <span class="spin" aria-hidden="true"></span>
+            </button>
+            <button class="icon-btn skip" id="nextBtn" aria-label="الآية التالية" title="التالية (←)">
+              <svg class="icon"><use href="#i-next"/></svg>
+            </button>
+            <div class="reciter-box">
+              <label for="reciterSelect">القارئ <span class="reciter-quality" id="reciterQuality"></span></label>
+              <div class="select-wrap">
+                <select id="reciterSelect"></select>
+                <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="timeline">
+            <div class="audio-bar" id="audioBar" role="slider" tabindex="0" aria-label="موضع الآية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="audio-fill" id="audioFill"></div>
+              <div class="audio-knob" id="audioKnob"></div>
+            </div>
+            <div class="time-row">
+              <span id="curTime">٠:٠٠</span>
+              <span id="durTime">٠:٠٠</span>
+            </div>
+          </div>
+
+          <div class="extras">
+            <button class="chip" id="repeatBtn" title="تكرار الآية" aria-pressed="false">
+              <svg class="icon"><use href="#i-repeat"/></svg><span id="repeatLabel">تكرار</span>
+            </button>
+            <button class="chip" id="rangeBtn" title="تكرار مقطع للحفظ" aria-pressed="false">
+              <svg class="icon"><use href="#i-loop"/></svg><span id="rangeLabel">مقطع</span>
+            </button>
+            <button class="chip" id="sleepBtn" title="مؤقت الإيقاف" aria-pressed="false">
+              <svg class="icon"><use href="#i-timer"/></svg><span id="sleepLabel">مؤقت</span>
+            </button>
+            <button class="chip" id="speedBtn" title="سرعة التلاوة">١×</button>
+            <button class="icon-btn" id="muteBtn" aria-label="كتم الصوت" title="كتم الصوت (M)">
+              <svg class="icon i-vol"><use href="#i-volume"/></svg>
+              <svg class="icon i-muted"><use href="#i-mute"/></svg>
+            </button>
+            <button class="chip active" id="autoBtn" title="التمرير التلقائي" aria-pressed="true">
+              <svg class="icon"><use href="#i-auto"/></svg><span>تلقائي</span>
+            </button>
+            <div class="font-box" role="group" aria-label="حجم الخط">
+              <button type="button" id="fontMinus" aria-label="تصغير الخط">−</button>
+              <span id="fontVal">٢٢</span>
+              <button type="button" id="fontPlus" aria-label="تكبير الخط">+</button>
+            </div>
+            <button class="chip active" id="ccToggle" title="إظهار/إخفاء كلام الآية" aria-pressed="true">CC</button>
+            <button class="icon-btn" id="pipBtn" aria-label="نافذة عائمة" title="نافذة عائمة دائمًا في المقدمة">
+              <svg class="icon"><use href="#i-pip"/></svg>
+            </button>
+            <button class="icon-btn desktop-only" id="ovSettingsBtn" aria-label="إعدادات كابشن الشاشة" title="إعدادات كابشن الشاشة">
+              <svg class="icon"><use href="#i-settings"/></svg>
+            </button>
+            <button class="chip only-compact" id="expandBtn" title="توسيع الواجهة">
+              <svg class="icon"><use href="#i-expand"/></svg><span>توسيع</span>
+            </button>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <section class="ov-settings" id="ovSettingsPanel" hidden aria-label="إعدادات كابشن الشاشة">
+    <div class="ov-settings-head">
+      <strong>إعدادات كابشن الشاشة</strong>
+      <button type="button" class="ov-settings-close" id="ovSettingsClose" aria-label="إغلاق">×</button>
+    </div>
+    <div class="ov-preview" id="ovPreview" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+    <div class="ov-setting-row">
+      <label for="ovColorInput">لون النص</label>
+      <div class="ov-color-line">
+        <input type="color" id="ovColorInput" value="#ffe066" aria-label="لون النص">
+        <div class="ov-swatches" id="ovSwatches"></div>
+      </div>
+    </div>
+    <div class="ov-setting-row">
+      <label for="ovSizeInput">حجم الخط <span id="ovSizeVal">٣٠</span></label>
+      <input type="range" id="ovSizeInput" min="20" max="48" step="1" value="30">
+    </div>
+    <div class="ov-setting-row">
+      <label for="ovOpacityInput">الشفافية <span id="ovOpacityVal">١٠٠٪</span></label>
+      <input type="range" id="ovOpacityInput" min="50" max="100" step="5" value="100">
+    </div>
+    <div class="ov-setting-pair">
+      <div class="ov-setting-row">
+        <label for="ovPositionSelect">الموضع (فوق/تحت)</label>
+        <select id="ovPositionSelect">
+          <option value="top">أعلى الشاشة</option>
+          <option value="center">وسط الشاشة</option>
+          <option value="bottom">أسفل الشاشة</option>
+        </select>
+      </div>
+      <div class="ov-setting-row">
+        <label for="ovAlignSelect">المحاذاة (يمين/شمال)</label>
+        <select id="ovAlignSelect">
+          <option value="right">يمين الشاشة</option>
+          <option value="center">منتصف الشاشة</option>
+          <option value="left">شمال الشاشة</option>
+        </select>
+      </div>
+    </div>
+    <div class="ov-setting-row">
+      <label for="ovModeSelect">الظهور</label>
+      <select id="ovModeSelect">
+        <option value="auto">تلقائي — عند ترك التطبيق</option>
+        <option value="always">دائمًا</option>
+        <option value="off">مغلق</option>
+      </select>
+    </div>
+    <div class="ov-setting-row">
+      <label for="ovLockSelect">عند قفل الشاشة (Win+L)</label>
+      <select id="ovLockSelect">
+        <option value="caption">اعرض الآية على شاشة القفل وكمّل التلاوة</option>
+        <option value="audio">كمّل التلاوة بدون نص</option>
+        <option value="pause">أوقف التلاوة</option>
+      </select>
+    </div>
+    <p class="ov-settings-hint">النص بحدود سوداء عشان يبان فوق أي خلفية. ويندوز مش بيسمح لأي نافذة تظهر فوق شاشة القفل، فالآية بتظهر هناك في أدوات التحكم في الصوت.</p>
+  </section>
+
+  <section class="ov-settings pop-panel range-panel" id="rangePanel" hidden aria-label="تكرار مقطع">
+    <div class="ov-settings-head">
+      <strong>تكرار مقطع للحفظ</strong>
+      <button type="button" class="ov-settings-close" id="rangeClose" aria-label="إغلاق">×</button>
+    </div>
+    <div class="ov-setting-pair">
+      <div class="ov-setting-row">
+        <label for="rangeFrom">من الآية</label>
+        <input type="number" id="rangeFrom" min="1" value="1">
+      </div>
+      <div class="ov-setting-row">
+        <label for="rangeTo">إلى الآية</label>
+        <input type="number" id="rangeTo" min="1" value="1">
+      </div>
+    </div>
+    <div class="ov-setting-row">
+      <label for="rangeTimes">عدد مرات تكرار المقطع</label>
+      <select id="rangeTimes">
+        <option value="2">مرتين</option>
+        <option value="3" selected>٣ مرات</option>
+        <option value="5">٥ مرات</option>
+        <option value="7">٧ مرات</option>
+        <option value="10">١٠ مرات</option>
+        <option value="20">٢٠ مرة</option>
+        <option value="-1">بدون توقف</option>
+      </select>
+    </div>
+    <p class="ov-settings-hint" id="rangeHint"></p>
+    <div class="pop-actions">
+      <button type="button" class="btn primary" id="rangeStart">ابدأ التكرار</button>
+      <button type="button" class="btn" id="rangeStop" hidden>إلغاء التكرار</button>
+    </div>
+  </section>
+
+  <aside class="ov-settings pop-panel tafsir-panel" id="tafsirPanel" hidden aria-label="التفسير الميسر">
+    <div class="ov-settings-head">
+      <strong id="tafsirTitle">التفسير الميسر</strong>
+      <button type="button" class="ov-settings-close" id="tafsirClose" aria-label="إغلاق">×</button>
+    </div>
+    <div class="tafsir-ayah" id="tafsirAyah" dir="rtl"></div>
+    <div class="tafsir-text" id="tafsirText" dir="rtl"></div>
+    <div class="pop-actions">
+      <button type="button" class="btn" id="tafsirPrev">الآية السابقة</button>
+      <button type="button" class="btn" id="tafsirNext">الآية التالية</button>
+    </div>
+    <p class="ov-settings-hint">التفسير الميسر — مجمع الملك فهد. بيتحمّل من النت أول مرة لكل سورة، وبعدها بيشتغل من غير نت.</p>
+  </aside>
+
+  <div class="ayah-menu" id="ayahMenu" role="menu" hidden>
+    <div class="ayah-menu-title" id="ayahMenuTitle"></div>
+    <button type="button" role="menuitem" data-act="play">تشغيل من هنا</button>
+    <button type="button" role="menuitem" data-act="mark">إضافة علامة</button>
+    <button type="button" role="menuitem" data-act="tafsir">التفسير الميسر</button>
+    <button type="button" role="menuitem" data-act="copy">نسخ الآية</button>
+    <button type="button" role="menuitem" data-act="recite" class="desktop-only">سمّع من هنا (تسميع)</button>
+    <hr>
+    <button type="button" role="menuitem" data-act="range-from">بداية مقطع التكرار من هنا</button>
+    <button type="button" role="menuitem" data-act="range-to">نهاية مقطع التكرار هنا</button>
+    <button type="button" role="menuitem" data-act="wird">سجّل وصولي في الورد لحد هنا</button>
+  </div>
+
+  <div class="recite-results" id="reciteResults" hidden></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-msg" id="toastMsg"></span>
+    <span class="toast-actions" id="toastActions"></span>
+    <button type="button" class="toast-close" id="toastClose" aria-label="إغلاق">
+      <svg class="icon"><use href="#i-close"/></svg>
+    </button>
+  </div>
+
+  <noscript>
+    <p style="padding:2rem;text-align:center;font-family:Tahoma">هذا التطبيق يحتاج إلى تفعيل JavaScript.</p>
+  </noscript>
+
+  <audio id="audio" preload="auto" hidden></audio>
+  <audio id="audio2" preload="auto" hidden></audio>
+  <audio id="mediaKeepAlive" src="assets/silence.wav" loop preload="auto" hidden></audio>
+  <script src="js/ios-bridge.js"></script>
+  <script src="js/surahs.js"></script>
+  <script src="js/gapless.js"></script>
+  <script src="js/reciters.js"></script>
+  <script src="js/recite-core.js"></script>
+  <script src="js/recite.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
+
