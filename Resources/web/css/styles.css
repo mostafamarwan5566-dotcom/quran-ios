@@ -2803,3 +2803,41 @@ html[data-theme='dark'] .rc-stop {
 }
 
 
+
+/* ---- iOS phones: keep the bottom player on one row and above the home indicator ---- */
+@media (max-width: 430px) {
+  .player {
+    padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .transport {
+    gap: 2px;
+  }
+  .play-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .skip {
+    width: 34px;
+    height: 34px;
+  }
+  .extras {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .extras::-webkit-scrollbar {
+    display: none;
+  }
+  .extras > * {
+    flex: 0 0 auto;
+  }
+  .chip {
+    padding: 0 6px;
+    font-size: 10px;
+  }
+}

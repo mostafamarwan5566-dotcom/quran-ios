@@ -198,6 +198,8 @@
       await ready;
       return native('audioStatus', { folder, surah, count: ayahCount(surah) });
     },
+    bgPlay: (payload) => native('bgPlay', payload || {}),
+    bgStop: () => native('bgStop'),
     downloadSurah: async ({ folder, surah }) => {
       await ready;
       return native('downloadSurah', { folder, surah, count: ayahCount(surah) });

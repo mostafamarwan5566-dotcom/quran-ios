@@ -328,7 +328,7 @@
       }
     }
 
-    async prepare(index) {
+    async prepare(index, startOffset = 0) {
       this.ensureContext();
       this.loadToken += 1;
       const token = this.loadToken;
@@ -343,6 +343,7 @@
       this.lastPlan = null;
       this.scheduledUntil = 0;
       this.scheduledUntilFrame = 0;
+      this.startOffset = Math.max(0, Number(startOffset) || 0);
       this.pruneCaches(index - 1, index + 4);
 
       const current = await this.ensureBuffer(index);
@@ -374,7 +375,9 @@
       this.onPlayState(true);
 
       if (!this.timeline.length || this.finished) {
-        await this.startTimeline(this.preparedIndex, 0);
+        const offset = this.startOffset || 0;
+        this.startOffset = 0;
+        await this.startTimeline(this.preparedIndex, offset);
       } else {
         this.startTicker();
       }
@@ -453,6 +456,7 @@
       this.loadingBuffers.clear();
       this.finished = false;
       this.endedNotified = false;
+      this.startOffset = 0;
       this.preparedIndex = 1;
       this.currentIndex = 1;
       this.currentRepeat = 0;

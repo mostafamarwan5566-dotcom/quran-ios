@@ -227,6 +227,7 @@
   let downloadStatusToken = 0;
   let localTextPromise = null;
   let gaplessPlayer = null;
+  let bgHandoff = false;
   const surahCache = new Map();
   const surahItems = new Map();
   let surahEmpty = null;
@@ -900,6 +901,88 @@
     return resolveAudioSourceFor(state.surah, state.ayah);
   }
 
+  // ---- Background playback --------------------------------------------
+  // WKWebView suspends WebAudio when the app goes to the background, so the
+  // current ayah + position are handed to a native AVQueuePlayer before the
+  // web view is paused, and restored when the app comes back.
+
+  function backgroundPayload() {
+    if (!window.quranAPI || !window.quranAPI.bgPlay) return null;
+    if (!state.playing || !state.ayahs.length || !state.surah) return null;
+    if (el.app && el.app.classList.contains('reciting')) return null;
+    const reciter = getReciter();
+    const metaSurah = getSurahMeta(state.surah);
+    if (!reciter || !reciter.folder || !metaSurah) return null;
+
+    let time = 0;
+    let ayah = state.ayah;
+    if (GAPLESS && gaplessPlayer && gaplessPlayer.isPrepared()) {
+      const info = gaplessPlayer.getCurrentInfo();
+      if (info) {
+        if (Number.isFinite(info.currentTime)) time = info.currentTime;
+        if (Number.isFinite(info.index) && info.index > 0) ayah = info.index;
+      }
+    } else if (el.audio) {
+      time = Number.isFinite(el.audio.currentTime) ? el.audio.currentTime : 0;
+    }
+
+    return {
+      folder: reciter.folder,
+      surah: state.surah,
+      ayah,
+      count: metaSurah.ayahs || state.ayahs.length,
+      time: Math.max(0, time || 0),
+      rate: state.rate || 1,
+      reciter: reciter.name || '',
+      surahName: metaSurah.name || '',
+    };
+  }
+
+  function handoffToNative() {
+    if (bgHandoff) return;
+    const payload = backgroundPayload();
+    if (!payload) return;
+    bgHandoff = true;
+    try {
+      window.quranAPI.bgPlay(payload);
+    } catch (error) {
+      bgHandoff = false;
+      return;
+    }
+    if (GAPLESS && gaplessPlayer) gaplessPlayer.pause();
+    else if (el.audio) {
+      try {
+        el.audio.pause();
+      } catch (error) {
+        /* ignore */
+      }
+    }
+  }
+
+  async function restoreFromNative() {
+    if (!bgHandoff) return;
+    bgHandoff = false;
+    let info = null;
+    try {
+      info = await window.quranAPI.bgStop();
+    } catch (error) {
+      /* ignore */
+    }
+    if (!info) return;
+    const playing = Boolean(info.playing);
+    const ayah = Number(info.ayah) > 0 ? Number(info.ayah) : state.ayah;
+    const time = Number(info.time);
+    if (!state.ayahs.length) return;
+    state.pendingResume = {
+      time: Number.isFinite(time) && time > 0 ? time : 0,
+      play: playing,
+    };
+    if (ayah !== state.ayah) {
+      setCurrent(ayah, { scroll: state.autoscroll, loadAudio: false, autoplay: false });
+    }
+    loadAudioForCurrent({ autoplay: false });
+  }
+
   function resetProgressUI() {
     el.audioFill.style.width = '0%';
     el.audioKnob.style.left = '0%';
@@ -1073,8 +1156,10 @@
       clearPreload();
       updatePlayButton();
       setCCState('جارٍ تحميل الصوت…');
+      const pending = state.pendingResume;
+      state.pendingResume = null;
       try {
-        await gaplessPlayer.prepare(requestedAyah);
+        await gaplessPlayer.prepare(requestedAyah, pending ? pending.time : 0);
         if (
           token !== state.loadToken ||
           state.surah !== requestedSurah ||
@@ -1088,7 +1173,15 @@
         updatePlayButton();
         setCCState('');
         updateSourceUI();
-        if (autoplay) await gaplessPlayer.play();
+        if (pending && pending.play) {
+          await gaplessPlayer.play();
+        } else if (pending) {
+          state.playing = false;
+          updatePlayButton();
+          updateMediaSession();
+        } else if (autoplay) {
+          await gaplessPlayer.play();
+        }
       } catch (error) {
         if (token !== state.loadToken) return;
         state.buffering = false;
@@ -2214,7 +2307,12 @@
     );
     window.addEventListener('pagehide', saveSettingsNow);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.playing) updateWakeLock();
+      if (document.visibilityState === 'hidden') {
+        handoffToNative();
+      } else {
+        if (state.playing) updateWakeLock();
+        restoreFromNative();
+      }
     });
 
     bindAudioEvents();

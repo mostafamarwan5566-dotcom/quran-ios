@@ -205,6 +205,29 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
                 replyHandler(result, nil)
             })
 
+        case "bgPlay":
+            guard AudioStore.valid(folder, "000000.mp3"),
+                  (1...114).contains(surah), count > 0 else {
+                return replyHandler(nil, "Invalid background audio")
+            }
+            let ayah = (body["ayah"] as? NSNumber)?.intValue ?? 1
+            let time = (body["time"] as? NSNumber)?.doubleValue ?? 0
+            let rate = (body["rate"] as? NSNumber)?.floatValue ?? 1
+            BackgroundAudio.shared.start(
+                folder: folder,
+                surah: surah,
+                fromAyah: ayah,
+                count: count,
+                time: time,
+                rate: rate,
+                reciterName: body["reciter"] as? String ?? "",
+                surahName: body["surahName"] as? String ?? ""
+            )
+            replyHandler(true, nil)
+
+        case "bgStop":
+            replyHandler(BackgroundAudio.shared.stop(), nil)
+
         case "tafsir":
             TafsirStore.shared.get(surah) { ayahs, offline in
                 if let ayahs = ayahs {
