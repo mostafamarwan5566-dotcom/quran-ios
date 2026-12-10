@@ -150,6 +150,10 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
             self?.emit("system:lock", ["locked": false])
         }
 
+        BackgroundAudio.shared.onEvent = { [weak self] name, payload in
+            self?.emit(name, payload)
+        }
+
         if let url = URL(string: AppSchemeHandler.origin + "index.html") {
             webView.load(URLRequest(url: url))
         }
@@ -227,6 +231,38 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
 
         case "bgStop":
             replyHandler(BackgroundAudio.shared.stop(), nil)
+
+        case "bgPause":
+            BackgroundAudio.shared.pause()
+            replyHandler(true, nil)
+
+        case "bgResume":
+            BackgroundAudio.shared.resume()
+            replyHandler(true, nil)
+
+        case "bgSeek":
+            BackgroundAudio.shared.seek((body["time"] as? NSNumber)?.doubleValue ?? 0)
+            replyHandler(true, nil)
+
+        case "bgNext":
+            BackgroundAudio.shared.next()
+            replyHandler(true, nil)
+
+        case "bgPrev":
+            BackgroundAudio.shared.previous()
+            replyHandler(true, nil)
+
+        case "bgSetRate":
+            BackgroundAudio.shared.setRate((body["rate"] as? NSNumber)?.floatValue ?? 1)
+            replyHandler(true, nil)
+
+        case "bgMute":
+            let muted = (body["muted"] as? NSNumber)?.boolValue ?? (body["muted"] as? Bool) ?? false
+            BackgroundAudio.shared.setMuted(muted)
+            replyHandler(true, nil)
+
+        case "bgState":
+            replyHandler(BackgroundAudio.shared.state(), nil)
 
         case "tafsir":
             TafsirStore.shared.get(surah) { ayahs, offline in

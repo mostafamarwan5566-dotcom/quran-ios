@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   'use strict';
 
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -191,6 +191,9 @@
     audioError: false,
     tajweed: true,
     audioOffline: false,
+    nativeActive: false,
+    nativeDuration: 0,
+    nativeTime: 0,
     overlayMode: 'off',
     overlaySettings: {
       mode: 'auto',
@@ -459,6 +462,7 @@
   }
 
   function applyMuted(persist = true) {
+    if (state.nativeActive) window.quranAPI.bgMute(state.muted).catch(() => {});
     if (gaplessPlayer) gaplessPlayer.setMuted(state.muted);
     for (const element of AUDIO_ELEMENTS) element.muted = state.muted;
     document.body.classList.toggle('muted', state.muted);
@@ -680,6 +684,7 @@
   }
 
   function updateMediaSession() {
+    if (NATIVE_AUDIO) return;
     if (!('mediaSession' in navigator)) return;
     try {
       const meta = getSurahMeta(state.surah);
@@ -709,6 +714,7 @@
   }
 
   function setupMediaSession() {
+    if (NATIVE_AUDIO) return;
     if (!('mediaSession' in navigator)) return;
     const handlers = {
       play: () => playAudio(),
@@ -861,6 +867,7 @@
       resetRepeats = true,
     } = options;
     if (!state.ayahs.length) return;
+    if (loadAudio && state.nativeActive) endNativeSession();
     state.ayah = clamp(Number(index) || 1, 1, state.ayahs.length);
     if (resetRepeats) state.repeatsDone = 0;
     updateCurrentAyahUI();
@@ -901,15 +908,23 @@
     return resolveAudioSourceFor(state.surah, state.ayah);
   }
 
-  // ---- Background playback --------------------------------------------
-  // WKWebView suspends WebAudio when the app goes to the background, so the
-  // current ayah + position are handed to a native AVQueuePlayer before the
-  // web view is paused, and restored when the app comes back.
+  // ---- Background playback (iOS) --------------------------------------
+  // WKWebView suspends WebAudio when the app goes to the background, so
+  // playback is handed to the native AVQueuePlayer. The native player keeps
+  // owning playback after the app returns, and the web UI drives it through
+  // the bridge until another verse/surah is picked.
+
+  const NATIVE_AUDIO = Boolean(window.quranAPI && window.quranAPI.isIOS && window.quranAPI.bgPlay);
+
+  function webAudioPlaying() {
+    if (GAPLESS && gaplessPlayer && gaplessPlayer.isPlaying()) return true;
+    return Boolean(el.audio && !el.audio.paused && !el.audio.ended);
+  }
 
   function backgroundPayload() {
-    if (!window.quranAPI || !window.quranAPI.bgPlay) return null;
-    if (!state.playing || !state.ayahs.length || !state.surah) return null;
+    if (!NATIVE_AUDIO || !state.ayahs.length || !state.surah) return null;
     if (el.app && el.app.classList.contains('reciting')) return null;
+    if (!state.playing && !webAudioPlaying()) return null;
     const reciter = getReciter();
     const metaSurah = getSurahMeta(state.surah);
     if (!reciter || !reciter.folder || !metaSurah) return null;
@@ -938,17 +953,11 @@
     };
   }
 
-  function handoffToNative() {
-    if (bgHandoff) return;
-    const payload = backgroundPayload();
-    if (!payload) return;
-    bgHandoff = true;
-    try {
-      window.quranAPI.bgPlay(payload);
-    } catch (error) {
-      bgHandoff = false;
-      return;
-    }
+  let webAudioSilenced = true;
+
+  function silenceWebAudio() {
+    if (webAudioSilenced) return;
+    webAudioSilenced = true;
     if (GAPLESS && gaplessPlayer) gaplessPlayer.pause();
     else if (el.audio) {
       try {
@@ -957,30 +966,110 @@
         /* ignore */
       }
     }
-  }
-
-  async function restoreFromNative() {
-    if (!bgHandoff) return;
-    bgHandoff = false;
-    let info = null;
     try {
-      info = await window.quranAPI.bgStop();
+      if (navigator.mediaSession) {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = 'none';
+      }
     } catch (error) {
       /* ignore */
     }
-    if (!info) return;
-    const playing = Boolean(info.playing);
-    const ayah = Number(info.ayah) > 0 ? Number(info.ayah) : state.ayah;
-    const time = Number(info.time);
-    if (!state.ayahs.length) return;
-    state.pendingResume = {
-      time: Number.isFinite(time) && time > 0 ? time : 0,
-      play: playing,
-    };
-    if (ayah !== state.ayah) {
-      setCurrent(ayah, { scroll: state.autoscroll, loadAudio: false, autoplay: false });
+  }
+
+  function handoffToNative() {
+    if (!NATIVE_AUDIO || state.nativeActive) return;
+    const payload = backgroundPayload();
+    if (!payload) return;
+    state.nativeActive = true;
+    state.playing = true;
+    webAudioSilenced = false;
+    try {
+      window.quranAPI.bgPlay(payload);
+    } catch (error) {
+      state.nativeActive = false;
+      webAudioSilenced = true;
     }
-    loadAudioForCurrent({ autoplay: false });
+  }
+
+  async function syncFromNative() {
+    if (!state.nativeActive) return;
+    let info = null;
+    try {
+      info = await window.quranAPI.bgState();
+    } catch (error) {
+      /* ignore */
+    }
+    if (!info || !info.active) {
+      state.nativeActive = false;
+      state.playing = false;
+      updatePlayButton();
+      return;
+    }
+    silenceWebAudio();
+    const ayah = Number(info.ayah) || state.ayah;
+    if (state.ayahs.length && ayah !== state.ayah) {
+      setCurrent(ayah, {
+        scroll: state.autoscroll,
+        loadAudio: false,
+        autoplay: false,
+        resetRepeats: false,
+      });
+    }
+    state.playing = Boolean(info.playing);
+    const time = Number(info.time);
+    const duration = Number(info.duration);
+    if (Number.isFinite(time)) state.nativeTime = Math.max(0, time);
+    if (Number.isFinite(duration) && duration > 0) {
+      state.nativeDuration = duration;
+      if (Number.isFinite(time)) {
+        updateProgressUI(Math.max(0, time), duration);
+      }
+    }
+    updatePlayButton();
+    updateWakeLock();
+  }
+
+  function endNativeSession() {
+    if (!state.nativeActive) return false;
+    state.nativeActive = false;
+    webAudioSilenced = true;
+    try {
+      window.quranAPI.bgStop();
+    } catch (error) {
+      /* ignore */
+    }
+    return true;
+  }
+
+  function handleNativeProgress(payload) {
+    if (!state.nativeActive || !payload) return;
+    if (payload.active === false) {
+      state.nativeActive = false;
+      state.playing = false;
+      updatePlayButton();
+      return;
+    }
+    silenceWebAudio();
+    const ayah = Number(payload.ayah) || state.ayah;
+    if (state.ayahs.length && ayah !== state.ayah) {
+      setCurrent(ayah, {
+        scroll: state.autoscroll,
+        loadAudio: false,
+        autoplay: false,
+        resetRepeats: false,
+      });
+    }
+    state.playing = Boolean(payload.playing);
+    const time = Number(payload.time);
+    const duration = Number(payload.duration);
+    if (Number.isFinite(time)) state.nativeTime = Math.max(0, time);
+    if (Number.isFinite(duration) && duration > 0) {
+      state.nativeDuration = duration;
+      if (Number.isFinite(time)) {
+        updateProgressUI(Math.max(0, time), duration);
+      }
+    }
+    updatePlayButton();
   }
 
   function resetProgressUI() {
@@ -1043,6 +1132,7 @@
   }
 
   function resetAudio() {
+    if (state.nativeActive) endNativeSession();
     if (GAPLESS && gaplessPlayer) gaplessPlayer.reset();
     state.loadToken += 1;
     state.preloadToken += 1;
@@ -1374,6 +1464,10 @@
   function nextAyah(options = {}) {
     const auto = Boolean(options && options.auto);
     if (!state.ayahs.length) return;
+    if (state.nativeActive) {
+      window.quranAPI.bgNext().catch(() => {});
+      return;
+    }
     const shouldPlay = auto || state.playing;
 
     if (state.ayah < state.ayahs.length) {
@@ -1411,6 +1505,10 @@
 
   function prevAyah() {
     if (!state.ayahs.length) return;
+    if (state.nativeActive) {
+      window.quranAPI.bgPrev().catch(() => {});
+      return;
+    }
     const shouldPlay = state.playing;
     if (state.ayah > 1) {
       setCurrent(state.ayah - 1, {
@@ -1436,6 +1534,19 @@
     if (state.loading) return;
     if (!state.ayahs.length) {
       loadSurah(state.pendingSurah || state.surah, { startAyah: 1, autoplay: true });
+      return;
+    }
+    if (state.nativeActive) {
+      if (state.playing) {
+        window.quranAPI.bgPause().catch(() => {});
+        state.playing = false;
+      } else {
+        window.quranAPI.bgResume().catch(() => {});
+        state.playing = true;
+      }
+      updatePlayButton();
+      updateWakeLock();
+      updateMediaSession();
       return;
     }
     if (GAPLESS && gaplessPlayer) {
@@ -1474,6 +1585,7 @@
     const index = SPEED_STEPS.indexOf(state.rate);
     state.rate = SPEED_STEPS[(index + 1) % SPEED_STEPS.length];
     if (gaplessPlayer) gaplessPlayer.setRate(state.rate);
+    if (state.nativeActive) window.quranAPI.bgSetRate(state.rate).catch(() => {});
     for (const element of AUDIO_ELEMENTS) element.playbackRate = state.rate;
     updateSpeedUI();
     saveSettings();
@@ -1992,6 +2104,14 @@
     const rect = el.audioBar.getBoundingClientRect();
     if (!rect.width) return;
     const ratio = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    if (state.nativeActive) {
+      if (!state.nativeDuration) return;
+      const position = ratio * state.nativeDuration;
+      state.nativeTime = position;
+      window.quranAPI.bgSeek(position).catch(() => {});
+      updateProgressUI(position, state.nativeDuration);
+      return;
+    }
     if (GAPLESS && gaplessPlayer) {
       const info = gaplessPlayer.getCurrentInfo();
       if (!info) return;
@@ -2004,7 +2124,9 @@
   }
 
   function onBarPointerDown(event) {
-    if (GAPLESS && gaplessPlayer) {
+    if (state.nativeActive) {
+      if (!state.nativeDuration) return;
+    } else if (GAPLESS && gaplessPlayer) {
       if (!gaplessPlayer.getCurrentInfo()) return;
     } else if (!Number.isFinite(el.audio.duration) || el.audio.duration <= 0) {
       return;
@@ -2031,6 +2153,14 @@
     event.preventDefault();
     event.stopPropagation();
     const delta = event.key === 'ArrowLeft' ? -5 : 5;
+    if (state.nativeActive) {
+      if (!state.nativeDuration) return;
+      const position = clamp(state.nativeTime + delta, 0, state.nativeDuration);
+      state.nativeTime = position;
+      window.quranAPI.bgSeek(position).catch(() => {});
+      updateProgressUI(position, state.nativeDuration);
+      return;
+    }
     if (GAPLESS && gaplessPlayer) {
       const info = gaplessPlayer.getCurrentInfo();
       if (!info) return;
@@ -2310,18 +2440,23 @@
       if (document.visibilityState === 'hidden') {
         handoffToNative();
       } else {
+        if (state.nativeActive) syncFromNative();
         if (state.playing) updateWakeLock();
-        restoreFromNative();
       }
     });
+    window.addEventListener('pagehide', handoffToNative);
 
     bindAudioEvents();
+    if (NATIVE_AUDIO && window.quranAPI.onBackgroundProgress) {
+      window.quranAPI.onBackgroundProgress(handleNativeProgress);
+    }
   }
 
   function changeReciter(id) {
     if (!RECITERS.some((reciter) => reciter.id === id)) return;
     if (id === state.reciter) return;
     const wasPlaying = state.playing;
+    if (state.nativeActive) endNativeSession();
     if (GAPLESS && gaplessPlayer) gaplessPlayer.reset();
     state.reciter = id;
     updateReciterQuality();
@@ -3366,8 +3501,15 @@
   function sleepNow() {
     setSleep(0, true);
     if (!state.playing) return;
-    if (GAPLESS && gaplessPlayer) gaplessPlayer.fadeOutAndPause(5);
-    else el.audio.pause();
+    if (state.nativeActive) {
+      window.quranAPI.bgPause().catch(() => {});
+      state.playing = false;
+      updatePlayButton();
+    } else if (GAPLESS && gaplessPlayer) {
+      gaplessPlayer.fadeOutAndPause(5);
+    } else {
+      el.audio.pause();
+    }
     showToast('وقفت التلاوة بمؤقت الإيقاف.', [], 6000);
   }
 

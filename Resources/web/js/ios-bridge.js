@@ -200,6 +200,15 @@
     },
     bgPlay: (payload) => native('bgPlay', payload || {}),
     bgStop: () => native('bgStop'),
+    bgPause: () => native('bgPause'),
+    bgResume: () => native('bgResume'),
+    bgSeek: (time) => native('bgSeek', { time }),
+    bgNext: () => native('bgNext'),
+    bgPrev: () => native('bgPrev'),
+    bgSetRate: (rate) => native('bgSetRate', { rate }),
+    bgMute: (muted) => native('bgMute', { muted: Boolean(muted) }),
+    bgState: () => native('bgState'),
+    onBackgroundProgress: (callback) => on('bg:progress', callback),
     downloadSurah: async ({ folder, surah }) => {
       await ready;
       return native('downloadSurah', { folder, surah, count: ayahCount(surah) });

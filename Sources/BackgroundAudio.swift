@@ -2,56 +2,119 @@ import AVFoundation
 import MediaPlayer
 import UIKit
 
-/// Plays the rest of a surah natively while the app is in the background.
-/// The web player hands over the current ayah + position before the web view
-/// is suspended, and takes over again when the app returns to the foreground.
+/// Native player used while the app is in the background (and after it has
+/// been backgrounded once). The web player cannot keep playing there because
+/// WebKit suspends WebAudio, so playback is handed over to this queue player.
 final class BackgroundAudio {
     static let shared = BackgroundAudio()
+
+    /// Progress events (`bg:progress`) are forwarded to the web view.
+    var onEvent: ((String, [String: Any]) -> Void)?
 
     private let player = AVQueuePlayer()
     private var allItems: [AVPlayerItem] = []
     private var itemAyahs: [Int] = []
+    private var folder = ""
+    private var surah = 0
+    private var ayahCount = 0
     private var surahName = ""
     private var reciterName = ""
     private var rate: Float = 1
+    private var wantPlay = false
     private var ticker: Any?
+    private var currentObserver: NSKeyValueObservation?
 
     private init() {
         let commands = MPRemoteCommandCenter.shared()
 
         commands.playCommand.addTarget { [weak self] _ in
             guard let self = self, self.player.currentItem != nil else { return .commandFailed }
-            self.play()
+            self.resume()
             return .success
         }
         commands.pauseCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
-            self.player.pause()
-            self.updateNowPlaying()
+            self.pause()
             return .success
         }
         commands.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self = self, self.player.currentItem != nil else { return .commandFailed }
-            if self.player.rate > 0 {
-                self.player.pause()
-                self.updateNowPlaying()
+            if self.wantPlay {
+                self.pause()
             } else {
-                self.play()
+                self.resume()
             }
             return .success
         }
         commands.nextTrackCommand.addTarget { [weak self] _ in
             guard let self = self, self.player.currentItem != nil else { return .commandFailed }
-            self.player.advanceToNextItem()
-            self.updateNowPlaying()
+            self.next()
+            return .success
+        }
+        commands.previousTrackCommand.addTarget { [weak self] _ in
+            guard let self = self, self.player.currentItem != nil else { return .commandFailed }
+            self.previous()
             return .success
         }
 
         ticker = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 1, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
             queue: .main
         ) { [weak self] _ in
-            self?.updateNowPlaying()
+            self?.publishProgress()
+        }
+
+        currentObserver = player.observe(\.currentItem, options: [.new]) { [weak self] player, _ in
+            guard let self = self else { return }
+            if player.currentItem == nil, !self.allItems.isEmpty {
+                self.wantPlay = false
+                self.onEvent?("bg:progress", [
+                    "active": false,
+                    "ayah": self.itemAyahs.last ?? 0,
+                    "time": 0,
+                    "duration": 0,
+                    "playing": false,
+                ])
+                self.allItems = []
+                self.itemAyahs = []
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            } else {
+                self.publishProgress()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.ensurePlaying()
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.ensurePlaying()
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] note in
+            guard let self = self,
+                  let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: value) else { return }
+            if type == .began {
+                self.player.pause()
+                self.publishProgress()
+            } else if let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
+                      AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
+                self.wantPlay = true
+                self.ensurePlaying()
+            }
         }
     }
 
@@ -72,6 +135,9 @@ final class BackgroundAudio {
               (1...114).contains(surah),
               fromAyah >= 1, count >= fromAyah else { return }
 
+        self.folder = folder
+        self.surah = surah
+        self.ayahCount = count
         self.surahName = surahName
         self.reciterName = reciterName
         self.rate = rate > 0 ? rate : 1
@@ -95,7 +161,6 @@ final class BackgroundAudio {
 
         allItems = items
         itemAyahs = ayahs
-        player.removeAllItems()
         for item in items {
             player.insert(item, after: nil)
         }
@@ -108,38 +173,101 @@ final class BackgroundAudio {
             )
         }
 
+        wantPlay = true
         activateSession()
         player.play()
         player.rate = self.rate
         updateNowPlaying()
         UIApplication.shared.beginReceivingRemoteControlEvents()
+        publishProgress()
+        scheduleRetries()
     }
 
-    func stop() -> [String: Any] {
-        let current = player.currentItem
-        var ayah = itemAyahs.first ?? 0
-        if let current = current,
-           let index = allItems.firstIndex(where: { $0 === current }),
-           index < itemAyahs.count {
-            ayah = itemAyahs[index]
-        }
-        var time: Double = 0
-        if let current = current {
-            let value = current.currentTime().seconds
-            if value.isFinite, value > 0 { time = value }
-        }
-        let wasPlaying = player.rate > 0 && current != nil
-        reset()
-        return ["ayah": ayah, "time": time, "playing": wasPlaying]
+    func pause() {
+        wantPlay = false
+        player.pause()
+        updateNowPlaying()
+        publishProgress()
     }
 
-    private func play() {
+    func resume() {
+        guard player.currentItem != nil else { return }
+        wantPlay = true
+        activateSession()
         player.play()
         player.rate = rate
         updateNowPlaying()
+        publishProgress()
+        scheduleRetries()
     }
 
+    func seek(_ time: Double) {
+        guard let item = player.currentItem else { return }
+        let target = CMTime(seconds: max(0, time), preferredTimescale: 600)
+        item.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        publishProgress()
+    }
+
+    func next() {
+        guard player.currentItem != nil else { return }
+        player.advanceToNextItem()
+        updateNowPlaying()
+        publishProgress()
+    }
+
+    func previous() {
+        guard player.currentItem != nil, surah > 0 else { return }
+        let target = max(1, currentAyahNumber() - 1)
+        start(
+            folder: folder,
+            surah: surah,
+            fromAyah: target,
+            count: ayahCount,
+            time: 0,
+            rate: rate,
+            reciterName: reciterName,
+            surahName: surahName
+        )
+    }
+
+    func setRate(_ value: Float) {
+        rate = value > 0 ? value : 1
+        if wantPlay {
+            player.rate = rate
+        }
+        updateNowPlaying()
+    }
+
+    func setMuted(_ muted: Bool) {
+        player.isMuted = muted
+    }
+
+    func state() -> [String: Any] {
+        guard let current = player.currentItem else {
+            return ["active": false, "ayah": 0, "time": 0, "duration": 0, "playing": false]
+        }
+        let time = current.currentTime().seconds
+        var duration = current.duration.seconds
+        if !duration.isFinite || duration <= 0 { duration = 0 }
+        return [
+            "active": true,
+            "ayah": currentAyahNumber(),
+            "time": time.isFinite ? max(0, time) : 0,
+            "duration": duration,
+            "playing": wantPlay && player.rate > 0,
+        ]
+    }
+
+    func stop() -> [String: Any] {
+        let info = state()
+        reset()
+        return info
+    }
+
+    // MARK: private
+
     private func reset() {
+        wantPlay = false
         player.pause()
         player.removeAllItems()
         allItems = []
@@ -155,20 +283,53 @@ final class BackgroundAudio {
         try? session.setActive(true)
     }
 
+    private func currentAyahNumber() -> Int {
+        guard let current = player.currentItem,
+              let index = allItems.firstIndex(where: { $0 === current }),
+              index < itemAyahs.count else {
+            return itemAyahs.first ?? 0
+        }
+        return itemAyahs[index]
+    }
+
+    /// The system can pause the player while the app transitions to the
+    /// background (for example when WebKit tears down its audio session), so
+    /// retry playback for a couple of seconds unless the user paused.
+    private func scheduleRetries() {
+        for delay in [0.05, 0.3, 0.9, 1.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self, self.wantPlay, self.player.currentItem != nil else { return }
+                if self.player.rate == 0 {
+                    self.activateSession()
+                    self.player.playImmediately(atRate: self.rate)
+                }
+                self.publishProgress()
+            }
+        }
+    }
+
+    private func ensurePlaying() {
+        guard wantPlay, player.currentItem != nil else { return }
+        activateSession()
+        if player.rate == 0 {
+            player.playImmediately(atRate: rate)
+        }
+        publishProgress()
+    }
+
+    private func publishProgress() {
+        guard player.currentItem != nil else { return }
+        onEvent?("bg:progress", state())
+    }
+
     private func updateNowPlaying() {
         guard !allItems.isEmpty else { return }
+        let ayah = currentAyahNumber()
         let current = player.currentItem
-        var index = 0
-        if let current = current,
-           let found = allItems.firstIndex(where: { $0 === current }) {
-            index = found
-        }
-        let ayah = index < itemAyahs.count ? itemAyahs[index] : (itemAyahs.last ?? 0)
         let elapsed = current?.currentTime().seconds ?? 0
         var duration = current?.duration.seconds ?? 0
-        if !duration.isFinite || duration <= 0 {
-            duration = 0
-        }
+        if !duration.isFinite || duration <= 0 { duration = 0 }
+
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: surahName.isEmpty ? "القرآن الكريم" : "\(surahName) • الآية \(ayah)",
             MPMediaItemPropertyArtist: reciterName,
