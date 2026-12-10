@@ -1,5 +1,4 @@
 import Foundation
-import onnxruntime_objc
 
 /// Whisper inference for the recitation (تسميع) feature: log-mel features,
 /// ONNX encoder + merged decoder (greedy, KV cache) and byte-level token

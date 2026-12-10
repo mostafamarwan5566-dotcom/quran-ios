@@ -20,11 +20,18 @@ targets:
       - path: Sources
         excludes:
           - "Info.plist"
+      - path: ThirdParty/onnxruntime-objc
+        excludes:
+          - "README.txt"
+          - "LICENSE"
       - path: Resources/web
         type: folder
       - path: Resources/asr-model
         type: folder
       - path: Resources/selftest.wav
+    dependencies:
+      - framework: Vendor/onnxruntime.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quran.reader.ios
@@ -37,6 +44,12 @@ targets:
         CODE_SIGNING_ALLOWED: "NO"
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/ORTBridge.h
+        CLANG_ENABLE_OBJC_ARC: "YES"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+        OTHER_CFLAGS: "$(inherited) -fobjc-arc-exceptions"
+        OTHER_CPLUSPLUSFLAGS: "$(inherited) -fobjc-arc-exceptions"
+        HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/ThirdParty/onnxruntime-objc $(SRCROOT)/ThirdParty/onnxruntime-objc/include $(SRCROOT)/Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers"
     info:
       path: Sources/Info.plist
       properties:

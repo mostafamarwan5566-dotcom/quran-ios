@@ -12,7 +12,7 @@ jobs:
   build:
     name: Build unsigned IPA
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -22,19 +22,28 @@ jobs:
         run: |
           xcodebuild -version
           sw_vers
-          pod --version
+
+      - name: Vendor ONNX Runtime 1.30.0
+        run: |
+          set -euo pipefail
+          mkdir -p Vendor
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ort.nupkg" \
+            "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.30.0/microsoft.ml.onnxruntime.1.30.0.nupkg"
+          unzip -p "$RUNNER_TEMP/ort.nupkg" "runtimes/ios/native/onnxruntime.xcframework.zip" > "$RUNNER_TEMP/ort.xcframework.zip"
+          unzip -q "$RUNNER_TEMP/ort.xcframework.zip" -d Vendor
+          test -f "Vendor/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime"
+          ls "Vendor/onnxruntime.xcframework"
 
       - name: Generate Xcode project
         run: |
           brew install xcodegen
           xcodegen generate
-          pod install
 
       - name: Build for device (no code signing)
         run: |
           set -o pipefail
           xcodebuild \
-            -workspace QuranReader.xcworkspace \
+            -project QuranReader.xcodeproj \
             -scheme QuranReader \
             -configuration Release \
             -sdk iphoneos \
@@ -43,7 +52,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64 \
-            build | tail -n 60
+            build | tail -n 80
 
       - name: Package IPA
         run: |
@@ -69,7 +78,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -workspace QuranReader.xcworkspace \
+            -project QuranReader.xcodeproj \
             -scheme QuranReader \
             -configuration Release \
             -sdk iphonesimulator \
@@ -77,7 +86,7 @@ jobs:
             -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO \
-            build | tail -n 30
+            build | tail -n 40
 
       - name: Self-test in the simulator
         run: |

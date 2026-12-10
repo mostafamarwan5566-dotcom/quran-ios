@@ -24,10 +24,11 @@
 
 ```
 project.yml            تعريف XcodeGen
-Podfile                مكتبة onnxruntime (التعرف على الصوت)
+ThirdParty/onnxruntime-objc/  سورس واجهة ONNX Runtime (MIT)
 Sources/               كود Swift: WKWebView + الجسر + الصوت + الميكروفون + Whisper
 Resources/web/         الواجهة (HTML/CSS/JS) — نفس واجهة نسخة ويندوز
 Resources/asr-model/   موديل التعرف على التلاوة (tarteel-ai/whisper-base-ar-quran، Apache-2.0)
 ```
 
-بناء محلي على ماك: `brew install xcodegen cocoapods && xcodegen generate && pod install` ثم افتح `QuranReader.xcworkspace`.
+البيناري (`Vendor/onnxruntime.xcframework`) بيتنزّل وقت البناء من حزمة NuGet الرسمية `Microsoft.ML.OnnxRuntime` (MIT) لأن مستضيف CocoaPods القديم بقى واقع.
+بناء محلي على ماك: نزّل الـ xcframework لمجلد `Vendor` (زي خطوة الـ workflow) ثم `brew install xcodegen && xcodegen generate` وافتح `QuranReader.xcodeproj`.

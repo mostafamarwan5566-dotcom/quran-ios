@@ -6,3 +6,6 @@ Pods/
 *.xcworkspace
 *.ipa
 Sources/Info.plist
+Vendor/
+build-sim/
+selftest/
