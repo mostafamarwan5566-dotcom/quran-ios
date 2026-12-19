@@ -2461,6 +2461,12 @@
       }
     });
     el.tajweedBtn.addEventListener('click', toggleTajweed);
+    const adhkarBtn = document.getElementById('adhkarBtn');
+    if (adhkarBtn) {
+      adhkarBtn.addEventListener('click', () => {
+        if (window.quranAPI && window.quranAPI.openAdhkar) window.quranAPI.openAdhkar();
+      });
+    }
     el.downloadBtn.addEventListener('click', downloadCurrentSurah);
     el.pipBtn.addEventListener('click', () => {
       if (DESKTOP && window.quranAPI && window.quranAPI.toggleOverlay) {

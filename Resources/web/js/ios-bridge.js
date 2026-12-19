@@ -218,6 +218,7 @@
     onDownloadDone: (callback) => on('download:done', callback),
     getTafsir: (surah) => native('tafsir', { surah }),
     copyText: (text) => native('copy', { text }),
+    openAdhkar: () => native('openAdhkar'),
     onSystemLock: (callback) => on('system:lock', callback),
 
     // The floating caption window doesn't exist on iOS; only the lock-screen

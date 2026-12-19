@@ -308,6 +308,12 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
             UIPasteboard.general.string = body["text"] as? String ?? ""
             replyHandler(true, nil)
 
+        case "openAdhkar":
+            DispatchQueue.main.async {
+                NativeRouter.shared.showAdhkar = true
+            }
+            replyHandler(true, nil)
+
         case "micStart":
             microphone.start(onBlock: { [weak self] data in
                 self?.emit("mic", data.base64EncodedString())

@@ -36,8 +36,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quran.reader.ios
         PRODUCT_NAME: QuranReader
-        MARKETING_VERSION: "1.1.8"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.1.9"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_REQUIRED: "NO"
@@ -56,8 +56,8 @@ targets:
         CFBundleDisplayName: القرآن الكريم
         CFBundleIconName: AppIcon
         CFBundleName: QuranReader
-        CFBundleShortVersionString: "1.1.8"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "1.1.9"
+        CFBundleVersion: "6"
         CFBundleDevelopmentRegion: ar
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
