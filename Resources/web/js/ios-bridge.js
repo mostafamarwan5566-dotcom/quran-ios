@@ -208,6 +208,7 @@
     bgSetRate: (rate) => native('bgSetRate', { rate }),
     bgMute: (muted) => native('bgMute', { muted: Boolean(muted) }),
     bgState: () => native('bgState'),
+    bgSetSleep: (seconds) => native('bgSetSleep', { seconds }),
     onBackgroundProgress: (callback) => on('bg:progress', callback),
     downloadSurah: async ({ folder, surah }) => {
       await ready;

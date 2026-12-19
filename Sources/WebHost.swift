@@ -234,6 +234,11 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
             let ayah = (body["ayah"] as? NSNumber)?.intValue ?? 1
             let time = (body["time"] as? NSNumber)?.doubleValue ?? 0
             let rate = (body["rate"] as? NSNumber)?.floatValue ?? 1
+            let repeatExtra = (body["repeatExtra"] as? NSNumber)?.intValue ?? 0
+            let rangeFrom = (body["rangeFrom"] as? NSNumber)?.intValue ?? 0
+            let rangeTo = (body["rangeTo"] as? NSNumber)?.intValue ?? 0
+            let rangeTimes = (body["rangeTimes"] as? NSNumber)?.intValue ?? 0
+            let rangeLoop = (body["rangeLoop"] as? NSNumber)?.intValue ?? 0
             BackgroundAudio.shared.start(
                 folder: folder,
                 surah: surah,
@@ -242,7 +247,12 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
                 time: time,
                 rate: rate,
                 reciterName: body["reciter"] as? String ?? "",
-                surahName: body["surahName"] as? String ?? ""
+                surahName: body["surahName"] as? String ?? "",
+                repeatExtra: repeatExtra,
+                rangeFrom: rangeFrom,
+                rangeTo: rangeTo,
+                rangeTimes: rangeTimes,
+                rangeLoop: rangeLoop
             )
             replyHandler(true, nil)
 
@@ -280,6 +290,10 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
 
         case "bgState":
             replyHandler(BackgroundAudio.shared.state(), nil)
+
+        case "bgSetSleep":
+            BackgroundAudio.shared.setSleep(seconds: (body["seconds"] as? NSNumber)?.doubleValue ?? 0)
+            replyHandler(true, nil)
 
         case "tafsir":
             TafsirStore.shared.get(surah) { ayahs, offline in

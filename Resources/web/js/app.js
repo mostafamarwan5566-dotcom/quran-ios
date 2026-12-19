@@ -916,6 +916,57 @@
 
   const NATIVE_AUDIO = Boolean(window.quranAPI && window.quranAPI.isIOS && window.quranAPI.bgPlay);
 
+  // On iOS every playback starts in the native AVQueuePlayer (never WebAudio),
+  // so going to the background is seamless: there is no player handoff gap.
+  function nativePayload(time) {
+    const reciter = getReciter();
+    const metaSurah = getSurahMeta(state.surah);
+    if (!reciter || !reciter.folder || !metaSurah) return null;
+    const range = activeRange();
+    return {
+      folder: reciter.folder,
+      surah: state.surah,
+      ayah: state.ayah,
+      count: metaSurah.ayahs || state.ayahs.length,
+      time: Math.max(0, time || 0),
+      rate: state.rate || 1,
+      reciter: reciter.name || '',
+      surahName: metaSurah.name || '',
+      repeatExtra: state.repeat || 0,
+      rangeFrom: range ? range.from : 0,
+      rangeTo: range ? range.to : 0,
+      rangeTimes: range ? range.times : 0,
+      rangeLoop: range ? range.loop : 0,
+    };
+  }
+
+  function startNativeFromCurrent(time = 0) {
+    if (!NATIVE_AUDIO || !state.ayahs.length || !state.surah) return false;
+    const payload = nativePayload(time);
+    if (!payload) return false;
+    state.nativeActive = true;
+    state.playing = true;
+    state.buffering = false;
+    state.currentUrl = 'native';
+    webAudioSilenced = true;
+    updatePlayButton();
+    updateSourceUI();
+    try {
+      window.quranAPI.bgPlay(payload);
+    } catch (error) {
+      state.nativeActive = false;
+      state.playing = false;
+      updatePlayButton();
+      return false;
+    }
+    if (typeof state.sleep.value === 'number' && state.sleep.value > 0 && state.sleep.endsAt) {
+      const seconds = Math.max(0, (state.sleep.endsAt - Date.now()) / 1000);
+      if (window.quranAPI.bgSetSleep) window.quranAPI.bgSetSleep(seconds).catch(() => {});
+    }
+    updateWakeLock();
+    return true;
+  }
+
   function webAudioPlaying() {
     if (GAPLESS && gaplessPlayer && gaplessPlayer.isPlaying()) return true;
     return Boolean(el.audio && !el.audio.paused && !el.audio.ended);
@@ -1052,6 +1103,9 @@
     if (payload.active === false) {
       state.nativeActive = false;
       state.playing = false;
+      if (state.range) {
+        finishRange();
+      }
       updatePlayButton();
       return;
     }
@@ -1064,6 +1118,13 @@
         autoplay: false,
         resetRepeats: false,
       });
+    }
+    if (payload.rangeLoop !== undefined && state.range) {
+      const loop = Number(payload.rangeLoop);
+      if (Number.isFinite(loop) && loop !== state.range.loop) {
+        state.range.loop = loop;
+        updateRangeUI();
+      }
     }
     state.playing = Boolean(payload.playing);
     const time = Number(payload.time);
@@ -1242,6 +1303,19 @@
   async function loadAudioForCurrent({ autoplay = false, force = false } = {}) {
     if (!state.ayahs.length) return;
 
+    if (NATIVE_AUDIO) {
+      clearPreload();
+      state.currentUrl = 'native';
+      state.audioOffline = false;
+      state.buffering = false;
+      state.playing = false;
+      updatePlayButton();
+      setCCState('');
+      updateSourceUI();
+      if (autoplay) startNativeFromCurrent(0);
+      return;
+    }
+
     if (GAPLESS && gaplessPlayer) {
       const token = ++state.loadToken;
       const requestedSurah = state.surah;
@@ -1357,6 +1431,10 @@
 
   function playAudio() {
     if (!state.ayahs.length) return;
+    if (NATIVE_AUDIO) {
+      startNativeFromCurrent(0);
+      return;
+    }
     if (GAPLESS && gaplessPlayer) {
       gaplessPlayer.play();
       return;
@@ -1471,7 +1549,14 @@
     const auto = Boolean(options && options.auto);
     if (!state.ayahs.length) return;
     if (state.nativeActive) {
-      window.quranAPI.bgNext().catch(() => {});
+      if (state.ayah < state.ayahs.length) {
+        setCurrent(state.ayah + 1, {
+          scroll: auto ? state.autoscroll : true,
+          loadAudio: false,
+          autoplay: false,
+        });
+        startNativeFromCurrent(0);
+      }
       return;
     }
     const shouldPlay = auto || state.playing;
@@ -1512,7 +1597,16 @@
   function prevAyah() {
     if (!state.ayahs.length) return;
     if (state.nativeActive) {
-      window.quranAPI.bgPrev().catch(() => {});
+      if (state.ayah > 1) {
+        setCurrent(state.ayah - 1, {
+          scroll: true,
+          loadAudio: false,
+          autoplay: false,
+        });
+        startNativeFromCurrent(0);
+      } else {
+        startNativeFromCurrent(0);
+      }
       return;
     }
     const shouldPlay = state.playing;
@@ -1540,6 +1634,11 @@
     if (state.loading) return;
     if (!state.ayahs.length) {
       loadSurah(state.pendingSurah || state.surah, { startAyah: 1, autoplay: true });
+      return;
+    }
+    if (NATIVE_AUDIO && !state.nativeActive) {
+      startNativeFromCurrent(0);
+      updatePlayButton();
       return;
     }
     if (state.nativeActive) {
@@ -1578,6 +1677,9 @@
     updateRepeatUI();
     saveSettings();
     if (gaplessPlayer) gaplessPlayer.replan();
+    if (state.nativeActive) {
+      startNativeFromCurrent(Number.isFinite(state.nativeTime) ? state.nativeTime : 0);
+    }
     const label =
       state.repeat === 0
         ? 'بدون تكرار'
@@ -3438,6 +3540,9 @@
     updateRangeUI();
     closeRangePanel();
     if (gaplessPlayer) gaplessPlayer.replan();
+    if (state.nativeActive) {
+      startNativeFromCurrent(Number.isFinite(state.nativeTime) ? state.nativeTime : 0);
+    }
     showToast('اتلغى تكرار المقطع.', [], 1800);
   }
 
@@ -3498,6 +3603,14 @@
       state.sleep.ticker = setInterval(updateSleepUI, 15000);
     }
     updateSleepUI();
+    if (NATIVE_AUDIO && window.quranAPI.bgSetSleep) {
+      if (typeof state.sleep.value === 'number' && state.sleep.value > 0 && state.sleep.endsAt) {
+        const seconds = Math.max(0, (state.sleep.endsAt - Date.now()) / 1000);
+        window.quranAPI.bgSetSleep(seconds).catch(() => {});
+      } else {
+        window.quranAPI.bgSetSleep(0).catch(() => {});
+      }
+    }
     if (silent) return;
     if (state.sleep.value === 'surah') showToast('التلاوة هتقف في آخر السورة.', [], 2200);
     else if (state.sleep.value) showToast(`التلاوة هتقف بعد ${arNum(state.sleep.value)} دقيقة.`, [], 2200);
