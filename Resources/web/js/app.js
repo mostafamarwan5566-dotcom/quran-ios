@@ -1041,6 +1041,12 @@
     return true;
   }
 
+  // The native host calls these on willResignActive / didEnterBackground /
+  // willEnterForeground because WKWebView does not always deliver
+  // visibilitychange or pagehide when the app is backgrounded.
+  window.quranNativeHandoff = handoffToNative;
+  window.quranNativeSync = syncFromNative;
+
   function handleNativeProgress(payload) {
     if (!state.nativeActive || !payload) return;
     if (payload.active === false) {

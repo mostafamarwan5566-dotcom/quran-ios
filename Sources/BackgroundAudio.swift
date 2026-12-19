@@ -122,6 +122,12 @@ final class BackgroundAudio {
         player.currentItem != nil
     }
 
+    /// Called by the host when the app leaves the foreground, so a player that
+    /// was paused by the system audio-session transition is started again.
+    func ensureBackgroundPlayback() {
+        ensurePlaying()
+    }
+
     func start(folder: String,
                surah: Int,
                fromAyah: Int,

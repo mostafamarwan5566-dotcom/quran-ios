@@ -149,6 +149,16 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
         center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
             self?.emit("system:lock", ["locked": false])
         }
+        center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.handoffToNative()
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.handoffToNative()
+            BackgroundAudio.shared.ensureBackgroundPlayback()
+        }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView.evaluateJavaScript("window.quranNativeSync && window.quranNativeSync();", completionHandler: nil)
+        }
 
         BackgroundAudio.shared.onEvent = { [weak self] name, payload in
             self?.emit(name, payload)
@@ -163,6 +173,13 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     // MARK: native → web
+
+    private func handoffToNative() {
+        webView.evaluateJavaScript(
+            "window.quranNativeHandoff && window.quranNativeHandoff();",
+            completionHandler: nil
+        )
+    }
 
     private func emit(_ name: String, _ payload: Any) {
         guard let data = try? JSONSerialization.data(withJSONObject: [payload]),
