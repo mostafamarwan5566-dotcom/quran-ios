@@ -4262,7 +4262,7 @@
         targetText,
         completedToday,
         lines: [
-          `الموضع الحالي: ${fromText} (آية ${arNum(khatma.position)} من ${arNum(TOTAL_AYAHS)})`,
+          `الموضع الحالي: ${fromText} — تم قراءة ${arNum(khatma.position)} من ${arNum(TOTAL_AYAHS)} آية`,
           `ورد اليوم: ${arNum(stats.doneToday)} من ${arNum(stats.daily)} آية — لحد ${targetText}`,
           `اليوم ${arNum(stats.dayIndex)} من ${arNum(khatma.days)} يوم`,
         ],
