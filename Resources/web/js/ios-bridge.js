@@ -219,6 +219,11 @@
     getTafsir: (surah) => native('tafsir', { surah }),
     copyText: (text) => native('copy', { text }),
     openAdhkar: () => native('openAdhkar'),
+    openMore: () => native('openMore'),
+    syncKhatma: () => native('syncKhatma', (window.quranKhatma && typeof window.quranKhatma.status === 'function') ? window.quranKhatma.status() : {}),
+    getKhatma: () => Promise.resolve(window.quranKhatma && typeof window.quranKhatma.status === 'function' ? window.quranKhatma.status() : { active: false }),
+    startKhatma: (days, fromCurrent) => Promise.resolve(window.quranKhatma && typeof window.quranKhatma.start === 'function' ? window.quranKhatma.start(days, fromCurrent) : { active: false }),
+    openWird: () => Promise.resolve(window.quranKhatma && typeof window.quranKhatma.openWird === 'function' ? window.quranKhatma.openWird() : false),
     onSystemLock: (callback) => on('system:lock', callback),
 
     // The floating caption window doesn't exist on iOS; only the lock-screen
@@ -312,4 +317,9 @@
   ].join('\n');
   document.head.append(style);
   document.documentElement.classList.add('ios');
+  setTimeout(() => {
+    if (window.quranAPI && window.quranAPI.syncKhatma) {
+      try { window.quranAPI.syncKhatma().catch(() => {}); } catch (error) { /* ignore */ }
+    }
+  }, 1200);
 })();

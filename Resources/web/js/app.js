@@ -2467,6 +2467,12 @@
         if (window.quranAPI && window.quranAPI.openAdhkar) window.quranAPI.openAdhkar();
       });
     }
+    const moreBtn = document.getElementById('moreBtn');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        if (window.quranAPI && window.quranAPI.openMore) window.quranAPI.openMore();
+      });
+    }
     el.downloadBtn.addEventListener('click', downloadCurrentSurah);
     el.pipBtn.addEventListener('click', () => {
       if (DESKTOP && window.quranAPI && window.quranAPI.toggleOverlay) {
@@ -3816,6 +3822,7 @@
       saveKhatma();
     }
     if (state.sideTab === 'wird') renderWird();
+    notifyKhatmaChanged();
   }
 
   function startKhatma(days, fromCurrent) {
@@ -3832,6 +3839,7 @@
     renderWird();
     const daily = Math.ceil((TOTAL_AYAHS - position) / state.khatma.days);
     showToast(`بدأت الختمة: حوالي ${arNum(daily)} آية في اليوم.`, [], 3500);
+    notifyKhatmaChanged();
   }
 
   function wirdElement(tag, className, text) {
@@ -4211,6 +4219,68 @@
     setupMediaSession();
     loadSurah(state.surah, { startAyah: state.ayah, autoplay: false });
   }
+
+  function notifyKhatmaChanged() {
+    try {
+      if (window.quranAPI && window.quranAPI.syncKhatma) window.quranAPI.syncKhatma().catch(() => {});
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  window.quranKhatma = {
+    status() {
+      const doneCount = state.khatmaDone;
+      const khatma = state.khatma;
+      if (!khatma) {
+        return { active: false, doneCount, total: TOTAL_AYAHS };
+      }
+      const stats = khatmaStats();
+      const pos = fromGlobal(Math.max(1, khatma.position));
+      const target = fromGlobal(Math.max(1, stats.target));
+      const surahName = (number) => {
+        const meta = getSurahMeta(number);
+        return meta ? meta.name : 'سورة ' + number;
+      };
+      const fromText = `${surahName(pos.surah)} ${arNum(pos.ayah)}`;
+      const targetText = `${surahName(target.surah)} ${arNum(target.ayah)}`;
+      const completedToday = stats.doneToday >= stats.daily;
+      return {
+        active: true,
+        doneCount,
+        total: TOTAL_AYAHS,
+        position: khatma.position,
+        days: khatma.days,
+        dayIndex: stats.dayIndex,
+        daily: stats.daily,
+        target: stats.target,
+        doneToday: stats.doneToday,
+        late: stats.late,
+        percent: Math.min(1, khatma.position / TOTAL_AYAHS),
+        todayPercent: stats.daily > 0 ? Math.min(1, stats.doneToday / stats.daily) : 0,
+        fromText,
+        targetText,
+        completedToday,
+        lines: [
+          `الموضع الحالي: ${fromText} (آية ${arNum(khatma.position)} من ${arNum(TOTAL_AYAHS)})`,
+          `ورد اليوم: ${arNum(stats.doneToday)} من ${arNum(stats.daily)} آية — لحد ${targetText}`,
+          `اليوم ${arNum(stats.dayIndex)} من ${arNum(khatma.days)} يوم`,
+        ],
+        reminder: completedToday
+          ? `خلصت ورد النهارده (${arNum(stats.doneToday)} آية). تقبّل الله! ورد بكرة يبدأ من ${targetText}.`
+          : `وردك اليوم ${arNum(stats.daily)} آية — ابدأ من ${fromText} لحد ${targetText} (${arNum(stats.doneToday)}/${arNum(stats.daily)}).`,
+      };
+    },
+    start(days, fromCurrent) {
+      startKhatma(Number(days) || 30, Boolean(fromCurrent));
+      return this.status();
+    },
+    openWird() {
+      setSideTab('wird');
+      if (typeof openSidebar === 'function' && window.matchMedia('(max-width: 900px)').matches) openSidebar();
+      return true;
+    },
+  };
 
   init();
 })();

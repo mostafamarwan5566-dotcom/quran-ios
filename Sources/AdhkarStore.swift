@@ -48,6 +48,16 @@ final class AdhkarStore: ObservableObject {
         doneToday = Set(defaults.stringArray(forKey: "adhkar.done.\(dayKey)") ?? [])
     }
 
+    /// Re-reads persisted values after a backup restore.
+    func reloadFromDefaults() {
+        dayKey = AdhkarStore.dayKey()
+        doneToday = Set(defaults.stringArray(forKey: "adhkar.done.\(dayKey)") ?? [])
+        blockedApps = defaults.stringArray(forKey: "adhkar.blockedApps") ?? []
+        focusCount = defaults.integer(forKey: "adhkar.focusCount")
+        focusStreak = defaults.integer(forKey: "adhkar.focusStreak")
+        lastFocusDay = defaults.string(forKey: "adhkar.lastFocusDay") ?? ""
+    }
+
     private func composite(_ categoryID: String, _ itemID: String) -> String {
         "\(categoryID)|\(itemID)"
     }

@@ -132,6 +132,7 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsLinkPreview = false
         if #available(iOS 16.4, *) { webView.isInspectable = true }
+        QuranWebBridge.webView = webView
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
         let guide = view.safeAreaLayoutGuide
@@ -311,6 +312,19 @@ final class WebHostController: UIViewController, WKScriptMessageHandlerWithReply
         case "openAdhkar":
             DispatchQueue.main.async {
                 NativeRouter.shared.showAdhkar = true
+            }
+            replyHandler(true, nil)
+
+        case "openMore":
+            DispatchQueue.main.async {
+                NativeRouter.shared.showMore = true
+            }
+            replyHandler(true, nil)
+
+        case "syncKhatma":
+            let reminder = body["reminder"] as? String ?? ""
+            if !reminder.isEmpty {
+                ReminderSettings.shared.setWirdReminder(text: reminder)
             }
             replyHandler(true, nil)
 
